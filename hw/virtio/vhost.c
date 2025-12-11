@@ -29,6 +29,8 @@
 #include "system/dma.h"
 #include "system/memory.h"
 #include "trace.h"
+#include "system/confidential-guest-support.h"
+#include "hw/boards.h"
 
 /* enabled until disconnected backend stabilizes */
 #define _VHOST_DEBUG 1
@@ -1217,13 +1219,18 @@ int vhost_device_iotlb_miss(struct vhost_dev *dev, uint64_t iova, int write)
     IOMMUTLBEntry iotlb;
     uint64_t uaddr, len;
     int ret = -EFAULT;
+    MachineState *ms = MACHINE(qdev_get_machine());
+    hwaddr lookup_addr;
 
     RCU_READ_LOCK_GUARD();
 
     trace_vhost_iotlb_miss(dev, 1);
 
+    /* Translate DMA address for confidential guests (e.g., add SEV c-bit) */
+    lookup_addr = confidential_guest_translate_dma_address(ms->cgs, iova);
+
     iotlb = address_space_get_iotlb_entry(dev->vdev->dma_as,
-                                          iova, write,
+                                          lookup_addr, write,
                                           MEMTXATTRS_UNSPECIFIED);
     if (iotlb.target_as != NULL) {
         ret = vhost_memory_region_lookup(dev, iotlb.translated_addr,

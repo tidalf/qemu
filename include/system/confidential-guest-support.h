@@ -152,6 +152,13 @@ typedef struct ConfidentialGuestSupportClass {
      */
     int (*get_mem_map_entry)(int index, ConfidentialGuestMemoryMapEntry *entry,
                              Error **errp);
+
+    /*
+     * Translate a DMA/shared memory address to the internal QEMU address.
+     * For SEV, this adds the c-bit to shared memory addresses.
+     * Returns the translated address, or the original if no translation needed.
+     */
+    hwaddr (*translate_dma_address)(ConfidentialGuestSupport *cgs, hwaddr addr);
 } ConfidentialGuestSupportClass;
 
 static inline int confidential_guest_kvm_init(ConfidentialGuestSupport *cgs,
@@ -178,6 +185,24 @@ static inline int confidential_guest_kvm_reset(ConfidentialGuestSupport *cgs,
     }
 
     return 0;
+}
+
+
+static inline hwaddr confidential_guest_translate_dma_address(
+                                              ConfidentialGuestSupport *cgs,
+                                              hwaddr addr)
+{
+    ConfidentialGuestSupportClass *klass;
+
+    if (!cgs) {
+        return addr;
+    }
+    klass = CONFIDENTIAL_GUEST_SUPPORT_GET_CLASS(cgs);
+    if (klass->translate_dma_address) {
+        return klass->translate_dma_address(cgs, addr);
+    }
+
+    return addr;
 }
 
 #endif /* QEMU_CONFIDENTIAL_GUEST_SUPPORT_H */

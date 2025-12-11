@@ -2722,12 +2722,24 @@ static int cgs_set_guest_policy(ConfidentialGuestPolicyType policy_type,
     return 0;
 }
 
+static hwaddr sev_translate_dma_address(ConfidentialGuestSupport *cgs, hwaddr addr)
+{
+    SevCommonState *sev_common = SEV_COMMON(cgs);
+    /*
+     * For SEV guests, DMA addresses from the guest do not have the c-bit
+     * set because they point to SWIOTLB bounce buffers (shared memory).
+     * Add the c-bit to match QEMU internal memory region addresses.
+     */
+    return addr | ((hwaddr)1 << sev_common->cbitpos);
+}
+
 static void
 sev_common_class_init(ObjectClass *oc, const void *data)
 {
     ConfidentialGuestSupportClass *klass = CONFIDENTIAL_GUEST_SUPPORT_CLASS(oc);
 
     klass->kvm_init = sev_common_kvm_init;
+    klass->translate_dma_address = sev_translate_dma_address;
 
     object_class_property_add_str(oc, "sev-device",
                                   sev_common_get_sev_device,
